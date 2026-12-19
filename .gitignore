@@ -1,0 +1,38 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.aws/
+*.pem
+*.key
+*.pfx
+*.p12
+AGENTS.md
+# Datasets, generated output, and model artifacts
+data/
+artifacts/
+datasets/
+mlruns/
+runs/
+dist/
+*.db
+*.sqlite
+*.sqlite3
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+
+# Local development
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+node_modules/

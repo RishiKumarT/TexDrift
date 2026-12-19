@@ -1,0 +1,108 @@
+name: texdrift
+x-backend: &backend
+  build: ./backend
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://texdrift:${POSTGRES_PASSWORD:-texdrift_local}@postgres/texdrift
+    CELERY_BROKER_URL: amqp://${RABBITMQ_USER:-texdrift}:${RABBITMQ_PASSWORD:-texdrift_local}@rabbitmq:5672//
+    ARTIFACT_ROOT: /artifacts
+    INBOX_ROOT: /inbox
+    EVALUATION_ROOT: /evaluation
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: texdrift
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-texdrift_local}
+      POSTGRES_DB: texdrift
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infra/init-mlflow.sql:/docker-entrypoint-initdb.d/01-mlflow.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U texdrift -d texdrift"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  rabbitmq:
+    image: ${RABBITMQ_IMAGE:-rabbitmq:4.4.2}
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-texdrift}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-texdrift_local}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      FRONTEND_PORT: "${FRONTEND_PORT:-5174}"
+    command: uvicorn texdrift.api:app --host 0.0.0.0 --port 8000
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - ./data/artifacts:/artifacts:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  worker:
+    <<: *backend
+    command: celery -A texdrift.tasks worker --loglevel=INFO --concurrency=1 --hostname=texdrift@%h
+    volumes:
+      - ./data/inbox:/inbox:ro
+      - ./data/artifacts:/artifacts
+      - ./data/evaluation:/evaluation
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A texdrift.tasks inspect ping -d texdrift@$$HOSTNAME --timeout=5"]
+      interval: 10s
+      timeout: 15s
+      retries: 10
+  mlflow:
+    build: ./infra
+    command: ["sh", "-c", "mlflow server --host 0.0.0.0 --backend-store-uri postgresql+psycopg://texdrift:$$POSTGRES_PASSWORD@postgres/mlflow --artifacts-destination /mlruns --serve-artifacts --allowed-hosts mlflow:5000,localhost:*,127.0.0.1:*"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-texdrift_local}
+    ports:
+      - "127.0.0.1:${MLFLOW_PORT:-5000}:5000"
+    volumes:
+      - mlflow:/mlruns
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5174}:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  postgres:
+  rabbitmq:
+  mlflow:
