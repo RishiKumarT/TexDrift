@@ -27,3 +27,10 @@ a { color: #14544f; text-decoration: underline; }
 [role="alert"] { color: #a6212c; }
 p, .actions, .samples { margin-top: .6rem; }
 summary { cursor: pointer; font-weight: 700; }
+
+.workspace-nav { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
+.workspace-nav button[aria-pressed="true"] { background: #e1f6ef; color: #143e3b; }
+.loss-figure, .inspection-preview { max-width: 40rem; margin-top: 1rem; }
+.loss-figure canvas { max-width: 100%; border: 1px solid #dce5e6; }
+.inspection-preview figcaption { padding: .5rem 0; }
+code { overflow-wrap: anywhere; }

@@ -7,6 +7,8 @@ x-backend: &backend
     ARTIFACT_ROOT: /artifacts
     INBOX_ROOT: /inbox
     EVALUATION_ROOT: /evaluation
+    MODEL_ROOT: /models
+    YOLO_INFERENCE_SIZE: "${YOLO_INFERENCE_SIZE:-640}"
     MLFLOW_TRACKING_URI: http://mlflow:5000
 services:
   postgres:
@@ -51,6 +53,7 @@ services:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
       - ./data/artifacts:/artifacts:ro
+      - ./data/p2:/models
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -68,6 +71,7 @@ services:
       - ./data/inbox:/inbox:ro
       - ./data/artifacts:/artifacts
       - ./data/evaluation:/evaluation
+      - ./data/p2:/models
     depends_on:
       migrate:
         condition: service_completed_successfully

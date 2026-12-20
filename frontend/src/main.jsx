@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import { TrainingWorkspace, RegistryWorkspace, InspectionWorkspace } from './model-workspaces.jsx'
 
 const endpoint = '/api/v1/datasets'
 const pageSize = 12
@@ -150,7 +151,7 @@ function DatasetDetails({ dataset }) {
   </>
 }
 
-function App() {
+function DatasetWorkspace() {
   const [rows, setRows] = useState([])
   const [selected, setSelected] = useState('')
   const [error, setError] = useState('')
@@ -172,7 +173,7 @@ function App() {
     return () => { active = false; clearTimeout(timer) }
   }, [])
   const dataset = rows.find(row => row.id === selected) || rows[0]
-  return <><header>TexDrift <span>Textile inspection research</span></header><main>
+  return <>
     <h1>Datasets</h1>
     <ImportForm onImport={row => { setRows(current => [...current.filter(item => item.id !== row.id), row]); setSelected(row.id) }} />
     {error && <p role="alert">{error}</p>}
@@ -182,7 +183,25 @@ function App() {
       {rows.map(row => <option key={row.id} value={row.id}>{row.name} · {row.version}</option>)}
     </select></label>}
     {dataset && <DatasetDetails key={dataset.id} dataset={dataset} />}
-  </main></>
+  </>
+}
+
+const workspaces = {
+  Datasets: DatasetWorkspace,
+  Training: TrainingWorkspace,
+  'Model registry': RegistryWorkspace,
+  Inspection: InspectionWorkspace,
+}
+
+function App() {
+  const [section, setSection] = useState('Datasets')
+  const Workspace = workspaces[section]
+  return <><header>TexDrift <span>Textile inspection research</span>
+    <nav className="workspace-nav" aria-label="Workspaces">
+      {Object.keys(workspaces).map(name => <button key={name} aria-pressed={section === name}
+        onClick={() => setSection(name)}>{name}</button>)}
+    </nav>
+  </header><main><Workspace request={request} /></main></>
 }
 
 createRoot(document.getElementById('root')).render(<App />)
