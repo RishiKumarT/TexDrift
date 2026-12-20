@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import { ReplayWorkspace, MonitoringWorkspace } from './replay-workspaces.jsx'
 import { TrainingWorkspace, RegistryWorkspace, InspectionWorkspace } from './model-workspaces.jsx'
 
 const endpoint = '/api/v1/datasets'
@@ -191,6 +192,8 @@ const workspaces = {
   Training: TrainingWorkspace,
   'Model registry': RegistryWorkspace,
   Inspection: InspectionWorkspace,
+  Replay: ReplayWorkspace,
+  Monitoring: MonitoringWorkspace,
 }
 
 function App() {

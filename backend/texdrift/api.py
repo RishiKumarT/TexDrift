@@ -13,11 +13,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from texdrift.datasets import within
 from texdrift.db import ARTIFACT_ROOT, Dataset, Session
 from texdrift.model_api import router as model_router
+from texdrift.replay_api import router as replay_router
 from texdrift.schemas import ImportSpec
 from texdrift.tasks import celery, import_dataset
 
 app = FastAPI(title="TexDrift")
 app.include_router(model_router)
+app.include_router(replay_router)
 frontend_port = int(os.getenv("FRONTEND_PORT", "5174"))
 app.add_middleware(
     CORSMiddleware,

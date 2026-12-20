@@ -34,3 +34,5 @@ summary { cursor: pointer; font-weight: 700; }
 .loss-figure canvas { max-width: 100%; border: 1px solid #dce5e6; }
 .inspection-preview figcaption { padding: .5rem 0; }
 code { overflow-wrap: anywhere; }
+
+.reference-action { margin-top: 1rem; }

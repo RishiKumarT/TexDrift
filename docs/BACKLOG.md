@@ -1,10 +1,10 @@
-﻿# Backlog
+# Backlog
 
 P1 is approved. These items are deferred and do not block its closeout.
 
 | Item | Evidence and follow-up |
 |---|---|
-| Pillow deprecation | P1 emitted 108 warnings from `Image.getdata()`. Migrate to `get_flattened_data()` before Pillow 14 and verify identical difference hashes and partition membership. |
+| Pillow deprecation | The P3 regression rerun still emitted 108 warnings from `Image.getdata()`. Migrate to `get_flattened_data()` before Pillow 14 and verify identical difference hashes and partition membership. |
 | Starlette and AnyIO deprecation | The FastAPI test client emitted one warning about the `BlockingPortal` alias. Check compatible dependency updates when revisiting the backend lock. |
 | FabriD import latency | The worker reported about 788 seconds of task execution for 3,166 images. Profile the archive and bind-mount I/O if repeated imports become a bottleneck. |
 | Capture-group confidence | The archive lacks comprehensive specimen or roll identifiers. Filename proxies and perceptual hash candidates can over-group similar textures or miss related captures. Report this uncertainty and use group-level support when interpreting evaluation. |

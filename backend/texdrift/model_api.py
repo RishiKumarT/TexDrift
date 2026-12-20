@@ -175,7 +175,11 @@ def decode_image(raw):
 
 def inspect_image(raw):
     started = time.perf_counter()
-    image = decode_image(raw)
+    return inspect_pixels(decode_image(raw), started)
+
+
+def inspect_pixels(image, started=None):
+    started = time.perf_counter() if started is None else started
     with Session() as session:
         deployment = session.get(Deployment, 1)
         if not deployment or not deployment.run_id:
