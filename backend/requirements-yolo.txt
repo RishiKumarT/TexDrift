@@ -3,6 +3,4 @@ torch==2.7.1+cpu
 torchvision==0.22.1+cpu
 ultralytics==8.3.161
 opencv-python==4.11.0.86
-numpy==2.2.6
 psutil==7.0.0
-mlflow-skinny==3.8.1
