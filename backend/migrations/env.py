@@ -1,5 +1,6 @@
 from alembic import context
 
+from texdrift.adaptation_store import AdaptationApproval, AdaptationDecision, AdaptationLabel  # noqa: F401
 from texdrift.db import DATABASE_URL, Base, engine
 from texdrift.drift_api import DriftAnalysis  # noqa: F401
 from texdrift.model_store import Deployment, TrainingRun  # noqa: F401

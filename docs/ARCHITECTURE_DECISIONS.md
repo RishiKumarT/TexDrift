@@ -11,7 +11,7 @@ Phase 0 architecture and development direction are owner-approved. REST polling,
 | Fixed visual encoder | Stable input reference across detector updates | Development ablation shows inadequate drift sensitivity or excessive CPU cost |
 | Guarded Page-Hinkley is operational for short streams. Responsive ADWIN is a comparator. | Qualification requires a controlled development detection. Page-Hinkley had six qualifying brightness detections and ADWIN had zero. | Evaluate the frozen policy in P8. Keep historical calibration decisions archived. |
 | LabelAudit is an independent operational performance source. | Released, class-adjusted below-reference recall is relevant without a visual or prediction alert. | Reassess uncertainty and support rules on a separately approved protocol. |
-| Ordered adaptation heuristic | Available evidence warrants eligibility and conservative cost comparisons | Comparable historical candidate runs support uncertainty-aware estimates |
+| P5 eligibility and separate resource caps | Use a versioned decision at the committed P4 frontier, distinct audit and adaptation release ledgers, and PostgreSQL approval reservations. The P2 empirical anchors never imply expected detection gains. | Revisit after comparable P6 validation receipts and workload timings. |
 | Independent promotion validation | Protect clean/rare-class performance and prevent training success from changing deployment | Data support cannot satisfy predeclared requirements, requiring an approved experimental redesign |
 | Manual export/import for external GPU | Real compute provenance with little integration cost | Repeated runs justify provider orchestration beyond the capstone |
 

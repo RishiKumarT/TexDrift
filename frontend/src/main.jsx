@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import { AdaptationWorkspace } from './adaptation-workspace.jsx'
 import { ReplayWorkspace, MonitoringWorkspace } from './replay-workspaces.jsx'
 import { TrainingWorkspace, RegistryWorkspace, InspectionWorkspace } from './model-workspaces.jsx'
 
@@ -194,6 +195,7 @@ const workspaces = {
   Inspection: InspectionWorkspace,
   Replay: ReplayWorkspace,
   Monitoring: MonitoringWorkspace,
+  Adaptation: AdaptationWorkspace,
 }
 
 function App() {

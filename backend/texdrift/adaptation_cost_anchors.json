@@ -1,0 +1,52 @@
+{
+  "baseline": {
+    "batch": 8,
+    "duration_s": 1517.503852459,
+    "epochs": 30,
+    "id": "baseline",
+    "images": 1373,
+    "imgsz": 640,
+    "sha256": "7f59bd8ca4846f3d9002c5b80130a155d973feb2ab402240df7d0b1b80a2dc35",
+    "source": "data/p2/verified-colab-archive/run.json",
+    "threads": 2,
+    "validation_images": 374,
+    "venue": "Tesla T4"
+  },
+  "cpu_inference": {
+    "id": "cpu_inference_640",
+    "images": 24,
+    "imgsz": 640,
+    "load_s": 0.7029667120004888,
+    "p50_ms": 101.23324899996078,
+    "p95_ms": 178.26365699875169,
+    "sha256": "987896d8a2141c7ac4133752fb0f1885b1b14352af97c18437c07e6b2d4b43c8",
+    "source": "data/p2/cpu-benchmark/benchmark.json",
+    "threads": 2
+  },
+  "cpu_smoke": {
+    "batch": 4,
+    "duration_s": 43.34834529499858,
+    "epochs": 1,
+    "id": "cpu_smoke",
+    "images": 32,
+    "imgsz": 320,
+    "sha256": "3ce50a0c0b431ea90ca931e480df512543eea3f7784034546dcf151e79239136",
+    "source": "data/p2/cpu-smoke/run.json",
+    "threads": 2,
+    "validation_images": 24,
+    "venue": "local CPU"
+  },
+  "refinement": {
+    "batch": 8,
+    "duration_s": 885.1905013549999,
+    "epochs": 20,
+    "id": "refinement",
+    "images": 1373,
+    "imgsz": 640,
+    "sha256": "a3cb8befd816487d4ad4af54d53ac84b6ab720f960972919fdc2d6dbe83e8f3e",
+    "source": "data/p2/verified-refinement-archive/run.json",
+    "threads": 2,
+    "validation_images": 374,
+    "venue": "Tesla T4"
+  }
+}

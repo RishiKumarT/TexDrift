@@ -8,6 +8,7 @@ x-backend: &backend
     INBOX_ROOT: /inbox
     EVALUATION_ROOT: /evaluation
     MODEL_ROOT: /models
+    ADAPTATION_POLICY_CONFIG: ${ADAPTATION_POLICY_CONFIG:-}
     YOLO_INFERENCE_SIZE: "${YOLO_INFERENCE_SIZE:-640}"
     MLFLOW_TRACKING_URI: http://mlflow:5000
 services:
