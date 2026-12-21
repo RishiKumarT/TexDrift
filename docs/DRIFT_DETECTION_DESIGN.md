@@ -19,3 +19,13 @@ An alert requires a detector flag and reference deviation beyond the calibrated 
 Persist raw flags, episode state changes, reference/current values, sampled positions, detector parameters, support, and top contributing descriptors/classes. Keep a fixed operational reference within a deployment. Let River manage its internal adaptive state, while retaining the fixed reference for episode persistence. Reset model-dependent channels and establish new prediction and labelled baselines from approved clean references after promotion/rollback; keep fixed input evidence continuous if extractor and cohort are unchanged. Rebaseline input only after explicit review of an accepted operating regime and keep the prior reference for comparison. Expose warm-up and missing evidence. A visual or output alert means observed drift in that signal. Confirmed performance loss requires representative labelled evaluation. A change in the input-label relationship would require separate evidence.
 
 Compare ADWIN and Page-Hinkley on identical scalars, matching operating false alarm rates as closely as development allows, and report raw and episode alarms. Use the selected detector as the policy trigger, with the other in shadow mode. Evaluate OR/AND only as prespecified development variants; any gain must hold at a comparable false alarm rate before adoption.
+
+
+## P4 implementation records
+
+See [P4 verification](P4_VERIFICATION.md) for the initial detector, persisted evidence and owner-run verification. See [P4 refinement](P4_REFINEMENT.md) for the revised channels, support gates, detector candidates and development-only reassessment. The revised labelled audit is a separate class-adjusted recall check. A visual or prediction episode carries no automatic claim of performance deterioration.
+
+
+## Frozen operational configuration
+
+The owner approved guarded Page-Hinkley for short-stream visual and prediction monitoring and retained responsive ADWIN for comparison. The [frozen policy record and verification](P4_POLICY_VERIFICATION.md) document the expected-signal and matched-control qualification gate, the fixed settings, and the independent operational LabelAudit. The genuine qualifying detections were all brightness shifts. With no qualifying detector, the API reports insufficient evidence. Historical experimental reports retain their original detector selections.

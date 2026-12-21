@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { DriftPanel } from './drift-panel.jsx'
 
 const root = '/api/v1/replay'
 const scenarioNames = {
@@ -197,6 +198,7 @@ export function MonitoringWorkspace({ request }) {
       {sessions.map(session => <option key={session.id} value={session.id}>{session.id.slice(0, 8)} · {session.status}</option>)}
     </select></label>}
     {!!events?.length && <EventSignals events={events} />}
+    <DriftPanel request={request} sessionId={id} />
   </>
 }
 

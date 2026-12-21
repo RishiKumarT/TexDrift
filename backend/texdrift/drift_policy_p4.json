@@ -1,0 +1,75 @@
+{
+  "development_evidence": {
+    "ADWIN": {
+      "false_episodes": 0,
+      "hits": []
+    },
+    "PageHinkley": {
+      "false_episodes": 1,
+      "hits": [
+        {
+          "delay_frames": 11,
+          "scenario": "brightness_abrupt",
+          "seed": 17,
+          "sequence": 24
+        },
+        {
+          "delay_frames": 19,
+          "scenario": "brightness_gradual",
+          "seed": 17,
+          "sequence": 32
+        },
+        {
+          "delay_frames": 11,
+          "scenario": "brightness_abrupt",
+          "seed": 29,
+          "sequence": 24
+        },
+        {
+          "delay_frames": 19,
+          "scenario": "brightness_gradual",
+          "seed": 29,
+          "sequence": 32
+        },
+        {
+          "delay_frames": 19,
+          "scenario": "brightness_abrupt",
+          "seed": 71,
+          "sequence": 40
+        },
+        {
+          "delay_frames": 19,
+          "scenario": "brightness_gradual",
+          "seed": 71,
+          "sequence": 40
+        }
+      ]
+    }
+  },
+  "engine_revision": "p4-r2",
+  "evidence_scope": "development_only",
+  "floors": {
+    "brightness": 0.06,
+    "class_distance": 0.14,
+    "confidence_distance": 0.14,
+    "contrast": 0.05,
+    "defect_presence": 0.2,
+    "embedding_distance": 0.02
+  },
+  "history_sha256": {
+    "drift-calibration.json": "439ce5adb3332ab0e58c9100750e68c9428fc2f48b7f4f4e602552769227dd29",
+    "drift-experiment.json": "26cbe2da647dd06d7965f7928f752027b3f8450a9be113e3ec0c820fdac17f71"
+  },
+  "id": "p4-operational-v1",
+  "manifest_sha256": "5898c26430143d8e8fcd9e4aefe2327c9e6e43ad7d521acd123a968ac592c661",
+  "policy": "PageHinkley",
+  "reference_digest": "f89a113863f4329c818783e8196a315d6ddad6d2d37a2aacc789d756e94594a3",
+  "rule_source_sha256": {
+    "drift_performance.py": "c0c5496b4718413fb00716bdc353fcea44198e3818e92b957a9f838bc661bb3f",
+    "drift_revision.py": "cc51bea867fbbf314c5cbbf3adb14bfeb69c521bdeefda59d3b175efec52ba6b"
+  },
+  "settings": {
+    "ADWIN": "responsive",
+    "PageHinkley": "guarded"
+  }
+}

@@ -13,3 +13,4 @@ pytest==9.0.2
 ruff==0.14.13
 numpy==2.2.6
 mlflow-skinny==3.8.1
+river==0.22.0

@@ -1,6 +1,7 @@
 from alembic import context
 
 from texdrift.db import DATABASE_URL, Base, engine
+from texdrift.drift_api import DriftAnalysis  # noqa: F401
 from texdrift.model_store import Deployment, TrainingRun  # noqa: F401
 from texdrift.replay_store import ReplayEvent, ReplayReference, ReplaySession  # noqa: F401
 
