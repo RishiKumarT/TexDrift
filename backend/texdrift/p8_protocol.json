@@ -1,0 +1,79 @@
+{
+  "id": "p8-frozen-v1",
+  "dataset_id": "5cddfde7-a927-4212-9d09-2450c8b3e2c6",
+  "manifests": {
+    "final_replay": {
+      "images": 196,
+      "sha256": "0faa32c3a23dac7494adf310bcafd3476ca091eaf44d8c2d327cd685bbc5c4a2"
+    },
+    "final_score": {
+      "images": 394,
+      "sha256": "542dcd7370550ac1b7b2b76ceba2d6b6925fe301d9909aea6d33cff7a8a7ee99"
+    }
+  },
+  "incumbent": {
+    "id": "ca728292-0319-47b4-857c-71697a781f70",
+    "version": "1",
+    "generation": 1,
+    "sha256": "c04bb66293937ad5bf496d8b7104e554699cdb460dcaa89409a84805872e1434"
+  },
+  "detector": {
+    "reference": "2b0d2f14-fc48-48ae-aa01-088dd7f310cc",
+    "sha256": "45affcd871f5b6a502d1f06eeb23b58f8e12d3c1a6cccf495f77a41219ae26e9"
+  },
+  "training_label_cutoff": "2026-12-21T11:47:38.659920+00:00",
+  "training_label_count": 60,
+  "caps": {
+    "gpu_minutes": 15,
+    "cpu_minutes": 30,
+    "labels": 100
+  },
+  "seed": 42,
+  "fps": 1.5,
+  "label_delay": 3,
+  "onset": 65,
+  "ramp_frames": 32,
+  "brightness_factor": 0.55,
+  "decision_frames": [
+    48,
+    72,
+    96,
+    120,
+    144,
+    168,
+    196
+  ],
+  "periodic_frames": [
+    64,
+    128
+  ],
+  "periodic_workload": {
+    "adaptation_images": 60,
+    "rehearsal_images": 60,
+    "internal_validation_images": 374,
+    "epochs": 20,
+    "batch": 8,
+    "imgsz": 640,
+    "anchor_t4_s": 171.71515964,
+    "anchor_validation_cpu_s": 158.93784381,
+    "full_retraining_anchor_t4_s": 1517.5
+  },
+  "scenarios": [
+    "stable",
+    "brightness_abrupt",
+    "brightness_gradual"
+  ],
+  "scoring_slices": [
+    "clean",
+    "brightness_0.55"
+  ],
+  "cpu": {
+    "batch": 1,
+    "imgsz": 640,
+    "map_confidence": 0.001,
+    "matching_iou": 0.5,
+    "nms_iou": 0.7,
+    "operating_confidence": 0.25,
+    "threads": 2
+  }
+}

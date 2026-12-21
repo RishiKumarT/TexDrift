@@ -1,0 +1,21 @@
+{
+  "id": "p6-paired-brightness-v1",
+  "status": "proposed_awaiting_owner_approval",
+  "candidate_selection": "best.pt from frozen train_val only",
+  "promotion": {
+    "manifest_sha256": "8ca93ccaa5912f45df0ae06c786a8c0f28983327aa446170acd217238569677a",
+    "clean": "original",
+    "target": {"transform": "Pillow ImageEnhance.Brightness", "factor": 0.55}
+  },
+  "cpu": {"imgsz": 640, "batch": 1, "threads": 2, "warmup_per_model": 3, "paired_timing_images": 24,
+          "timing_seed": 6103, "map_confidence": 0.001, "operating_confidence": 0.25, "nms_iou": 0.7,
+          "matching_iou": 0.5},
+  "support": {"minimum_positive_boxes_per_class": 20, "minimum_positive_groups_per_class": 5,
+              "minimum_negative_images": 30, "bootstrap_unit": "capture_proxy_group",
+              "paired_bootstrap_draws": 2000, "seed": 6104},
+  "guardrails": {"minimum_target_map5095_gain": 0.02, "maximum_clean_map5095_loss": 0.02,
+                 "maximum_supported_clean_class_recall_loss": 0.05,
+                 "maximum_clean_negative_false_positive_image_rate_increase": 0.05,
+                 "maximum_cpu_p95_ms": 500, "maximum_cpu_p95_ratio": 1.2}
+}
+

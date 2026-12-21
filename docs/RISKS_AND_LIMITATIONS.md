@@ -14,3 +14,7 @@
 | Transfer to live textile production | Replay calibration and synthetic interventions support scoped conclusions. Live roll dynamics, industrial acceptance and certification require separate work. |
 
 The owner approved FabriD v5 as primary and OLP only if access and licensing clear. Colab is preferred with Kaggle as an alternative and zero paid compute. University and team AGPL approval remains pending. Revisit the provisionally approved validation guardrails and 2 FPS target using development evidence before freezing experiments.
+
+## Final capstone constraints
+
+The independent research candidate failed target-class clean AP and the supported missing-yarn operating-recall guard. This is genuine rejection evidence. No live redeployment or policy-driven training and recovery has been demonstrated. The isolated promotion and rollback fixtures verify the control path. The fixed 196-frame study horizon and 60 authorized adaptation images limit the strategy comparison to feasibility, recommendations, eligible review points and shared incumbent performance. Equal realized accuracy under unchanged deployment is not evidence that the strategies are equally effective at recovery. The three brightness/control traces reuse the same protected sources and do not provide independent scenario replications.

@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import threading
+from datetime import datetime, timezone
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -14,9 +15,10 @@ from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from .adaptation_jobs_store import AdaptationJob
 from .db import ARTIFACT_ROOT, Session
 from .model_jobs import train_or_import
-from .model_store import MAX_RESULT_BYTES, MODEL_ROOT, Deployment, TrainingRun, epoch_history
+from .model_store import MAX_RESULT_BYTES, MODEL_ROOT, Deployment, DeploymentChange, TrainingRun, epoch_history
 from .training_data import DATASET_ID, NAMES, sha
 from .yolo_pipeline import load_detector, setup_runtime
 
@@ -144,6 +146,8 @@ def activate(run_id: UUID):
         record = session.get(TrainingRun, key)
         if not record or record.status != "validated" or not record.evidence.get("mlflow"):
             raise HTTPException(409, "A registered, locally validated full run is required")
+        if record.evidence.get("initiation_mode") == "operator_research":
+            raise HTTPException(409, "Research deployment requires separate lifecycle approval.")
         with inference_lock:
             try:
                 cached_detector(key, record.evidence["checkpoint_sha256"])
@@ -157,6 +161,99 @@ def activate(run_id: UUID):
             deployment.run_id = key
             deployment.generation += 1
         return {"active_id": key, "generation": deployment.generation}
+
+
+class DeploymentRequest(BaseModel):
+    expected_active_id: UUID
+    expected_generation: int = Field(ge=1)
+    owner_confirmation: bool
+    reason: str = Field(min_length=1, max_length=500)
+
+
+RESEARCH_GATES = {
+    "independent_support", "clean_target_macro_gain", "clean_overall_map", "clean_supported_recall",
+    "clean_negative_false_positive_rate", "cpu_p95", "cpu_validation_reservation",
+}
+RESEARCH_PROTOCOL = "dc681ec53ccf407b80a913dd6e04522314cdf9a31cf80e78fbb8a854b47574b8"
+
+
+def preflight_deployment(run):
+    evidence = run.evidence or {}
+    if run.status != "validated" or not (evidence.get("mlflow") or {}).get("version"):
+        raise HTTPException(409, "A registered, validated checkpoint is required.")
+    with inference_lock:
+        try:
+            checksum = evidence["checkpoint_sha256"]
+            if sha(run_checkpoint(run.id)) != checksum:
+                raise ValueError("Registered checkpoint checksum differs")
+            model = cached_detector(run.id, checksum)
+            model.predict(Image.new("RGB", (64, 64)), device="cpu", imgsz=INSPECTION_SIZE,
+                          conf=.25, iou=.7, verbose=False)
+        except Exception as exc:
+            logger.exception("Deployment checkpoint smoke test failed run_id=%s", run.id)
+            raise HTTPException(503, "Checkpoint preflight failed. Deployment is unchanged.") from exc
+
+
+def change_deployment(request, action, candidate_id=None):
+    reason = request.reason.strip()
+    if not request.owner_confirmation or not reason:
+        raise HTTPException(422, "Explicit owner confirmation and a reason are required.")
+    with Session.begin() as session:
+        active = session.get(Deployment, 1, with_for_update=True)
+        if (not active or active.run_id != str(request.expected_active_id)
+                or active.generation != request.expected_generation):
+            raise HTTPException(409, "Deployment generation or active model changed.")
+        if action == "promote":
+            job = session.get(AdaptationJob, candidate_id)
+            run = session.get(TrainingRun, candidate_id)
+            incumbent = session.get(TrainingRun, active.run_id)
+            evidence = (run.evidence or {}) if run else {}
+            report = evidence.get("research_validation") or {}
+            gates = report.get("gates") or {}
+            parent = job.contract["parent"] if job else {}
+            receipt = job.research_resource_receipt if job else None
+            if (not job or job.origin != "operator_research" or job.state != "completed"
+                    or not incumbent or not incumbent.evidence or candidate_id == active.run_id
+                    or parent.get("model_id") != active.run_id or parent.get("deployment_generation") != active.generation
+                    or parent.get("checkpoint_sha256") != incumbent.evidence.get("checkpoint_sha256")
+                    or evidence.get("initiation_mode") != "operator_research"
+                    or job.contract.get("validation_protocol_sha256") != RESEARCH_PROTOCOL
+                    or report.get("protocol_sha256") != RESEARCH_PROTOCOL or report.get("cohort") != "promotion"
+                    or not receipt or receipt != evidence.get("research_resource_receipt")
+                    or not receipt.get("result_sha256") or receipt["result_sha256"] != evidence.get("result_sha256")
+                    or not RESEARCH_GATES.issubset(gates) or any(value is not True for value in gates.values())):
+                raise HTTPException(409, "Candidate lacks passing frozen validation against this deployment.")
+        else:
+            last = session.get(DeploymentChange, active.generation)
+            if not last or last.action != "promote" or last.run_id != active.run_id:
+                raise HTTPException(409, "No current promotion is available to roll back.")
+            run = session.get(TrainingRun, last.previous_run_id)
+        if not run:
+            raise HTTPException(409, "Deployment target is unavailable.")
+        preflight_deployment(run)
+        session.add(DeploymentChange(generation=active.generation + 1, previous_run_id=active.run_id,
+                                     run_id=run.id, action=action, reason=reason, created_at=datetime.now(timezone.utc)))
+        active.run_id = run.id
+        active.generation += 1
+        return {"active_id": active.run_id, "generation": active.generation, "action": action}
+
+
+@router.post("/models/{run_id}/promote")
+def promote_model(run_id: UUID, request: DeploymentRequest):
+    return change_deployment(request, "promote", str(run_id))
+
+
+@router.post("/models/deployment/rollback")
+def rollback_model(request: DeploymentRequest):
+    return change_deployment(request, "rollback")
+
+
+@router.get("/models/deployment/history")
+def deployment_history():
+    with Session() as session:
+        rows = session.scalars(select(DeploymentChange).order_by(DeploymentChange.generation.desc()).limit(50))
+        return [{"generation": row.generation, "previous_run_id": row.previous_run_id, "run_id": row.run_id,
+                 "action": row.action, "reason": row.reason, "created_at": row.created_at.isoformat()} for row in rows]
 
 
 def decode_image(raw):
@@ -221,4 +318,3 @@ def dataset_image(partition: str, sample_id: str):
         raise HTTPException(404, "Dataset sample unavailable for inspection")
     with Path(paths[0]).open("rb") as stream:
         return inspect_image(stream.read(MAX_IMAGE_BYTES + 1))
-

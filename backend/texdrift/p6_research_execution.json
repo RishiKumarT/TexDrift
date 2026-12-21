@@ -1,0 +1,12 @@
+{
+  "execution_authorization_id": "p6-2-owner-980de22c",
+  "authorized_by": "project_owner",
+  "job_id": "980de22c-b29a-5a15-9c86-462ae5fa67c6",
+  "contract_sha256": "17faa4c5ccf9073f4486128b5a49e945b416f684fc47c359a2e312e50a9a8a38",
+  "package_sha256": "5b5760f7ec6e5077ba7f1181a2dea7ff85df3b3690c770a5e05e01b06311a75a",
+  "resources": {
+    "gpu_minutes": 10,
+    "cpu_minutes": 6,
+    "labels": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "adaptation_manifest_sha256": "ca739c6d566087d8520d85e825d3b4c7ed7c52b0b038b1caa481e1d332fdd596",
+  "authorization_basis": "Owner approved implementation and preparation testing for the exact frame-52 60-image research roster.",
+  "authorization_id": "p6-research-frame52-preparation-v1",
+  "authorized_by": "project_owner",
+  "caps": {
+    "cpu_minutes": 30,
+    "gpu_minutes": 15,
+    "labels": 100
+  },
+  "context_decision_id": "55075f8d-9f62-4048-89e4-e7a8db6eceb9",
+  "cutoff": "2026-12-21T11:47:38.659920+00:00",
+  "execution_authorized": false,
+  "followup_report_sha256": "2697d505cc3ad0fb4c9e4c299ce04e71f2d265920dce555491fedafc43db6153",
+  "frontier": 52,
+  "internal_validation_ids_sha256": "868291507a3668f48717d34800f4faac0e1aa6bc3e4042fa5e14d09b2d60fc43",
+  "ledger_sha256": "aa385bb994ba047dae0dcad3b90f8849cd702cf09f8fa10fb22037f53deea1ad",
+  "parent": {
+    "checkpoint_sha256": "c04bb66293937ad5bf496d8b7104e554699cdb460dcaa89409a84805872e1434",
+    "deployment_generation": 1,
+    "model_id": "ca728292-0319-47b4-857c-71697a781f70",
+    "model_version": "1"
+  },
+  "proposed_reservation": {
+    "cpu_minutes": 6,
+    "gpu_minutes": 10,
+    "labels": 0
+  },
+  "rehearsal_sha256": "e3fa2a58c80d30a59f5e72aedd7897a4eab9f208e77244c1e9ee70e79d575152",
+  "roster_sha256": "6978e5165f96fc227064c334a8343042ee922ab065d2096dad3e1136d674b073",
+  "session_id": "fa99551f-ac89-5623-aa6e-33e2bc25910c",
+  "validation_protocol_sha256": "dc681ec53ccf407b80a913dd6e04522314cdf9a31cf80e78fbb8a854b47574b8"
+}

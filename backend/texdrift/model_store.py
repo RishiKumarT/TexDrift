@@ -2,10 +2,11 @@ import csv
 import json
 import math
 import os
+from datetime import datetime
 from pathlib import Path
 from zipfile import ZipFile
 
-from sqlalchemy import ForeignKey, Integer, JSON, String
+from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -33,6 +34,17 @@ class Deployment(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[str | None] = mapped_column(ForeignKey("training_runs.id"))
     generation: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DeploymentChange(Base):
+    __tablename__ = "deployment_history"
+
+    generation: Mapped[int] = mapped_column(Integer, primary_key=True)
+    previous_run_id: Mapped[str] = mapped_column(ForeignKey("training_runs.id"))
+    run_id: Mapped[str] = mapped_column(ForeignKey("training_runs.id"))
+    action: Mapped[str] = mapped_column(String(12))
+    reason: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 def read_results(bundle, destination):
@@ -85,14 +97,31 @@ def epoch_history(run_dir):
     return []
 
 
-def register_mlflow(run_id, directory, metadata, metrics, checkpoint_sha):
+def mlflow_attribution(run_id, metadata, research_contract=None):
+    mode = metadata.get("initiation_mode", "policy")
+    tags = {"texdrift.run_id": run_id, "origin": metadata["origin"], "texdrift.initiation_mode": mode}
+    if mode == "operator_research":
+        if (not research_contract or research_contract.get("execution_authorized") is not True
+                or research_contract.get("initiation_mode") != mode
+                or research_contract.get("job_id") != metadata.get("job_id")):
+            raise ValueError("Research tracking requires the separately verified execution contract")
+        tags.update({"texdrift.research_job_id": research_contract["job_id"], "texdrift.p8_policy_accounting": "exclude"})
+        return "TexDrift exploratory adaptation", tags
+    if research_contract:
+        raise ValueError("Research provenance does not match run metadata")
+    return "TexDrift baseline", tags
+
+
+def register_mlflow(run_id, directory, metadata, metrics, checkpoint_sha, *, research_contract=None, validation_passed=True):
     from mlflow import MlflowClient
     from mlflow.exceptions import MlflowException
 
+    experiment_name, tags = mlflow_attribution(run_id, metadata, research_contract)
+    tags["texdrift.validation_status"] = "passed" if validation_passed else "rejected"
     client = MlflowClient(tracking_uri=os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000"))
-    experiment = client.get_experiment_by_name("TexDrift baseline")
-    experiment_id = experiment.experiment_id if experiment else client.create_experiment("TexDrift baseline")
-    run = client.create_run(experiment_id, tags={"texdrift.run_id": run_id, "origin": metadata["origin"]})
+    experiment = client.get_experiment_by_name(experiment_name)
+    experiment_id = experiment.experiment_id if experiment else client.create_experiment(experiment_name)
+    run = client.create_run(experiment_id, tags=tags)
     key = run.info.run_id
     try:
         for name, value in metadata["config"].items():
@@ -110,8 +139,9 @@ def register_mlflow(run_id, directory, metadata, metrics, checkpoint_sha):
         for name in RESULT_FILES:
             client.log_artifact(key, str(directory / name), "training")
         client.log_artifact(key, str(directory / "local-evaluation" / "metrics.json"), "verification")
-        client.log_artifact(key, str(directory / "local-evaluation" / "validation" / "confusion_matrix.png"),
-                            "verification")
+        confusion = directory / "local-evaluation" / "validation" / "confusion_matrix.png"
+        if confusion.is_file():
+            client.log_artifact(key, str(confusion), "verification")
         try:
             client.get_registered_model("TexDrift-YOLO11n")
         except MlflowException as exc:
@@ -119,10 +149,9 @@ def register_mlflow(run_id, directory, metadata, metrics, checkpoint_sha):
                 raise
             client.create_registered_model("TexDrift-YOLO11n")
         version = client.create_model_version("TexDrift-YOLO11n", f"runs:/{key}/training/best.pt",
-                                              run_id=key, tags={"checkpoint_sha256": checkpoint_sha})
+                                              run_id=key, tags={"checkpoint_sha256": checkpoint_sha, **tags})
         client.set_terminated(key, "FINISHED")
         return {"name": version.name, "version": version.version, "run_id": key}
     except Exception:
         client.set_terminated(key, "FAILED")
         raise
-

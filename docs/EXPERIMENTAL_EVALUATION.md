@@ -29,3 +29,11 @@ Compare River detectors in a separate fixed-model replay, with identical scalars
 - Report p50/p95 inference latency, monitoring cost, adaptation attempts/promotions, time to candidate/deployment, labelled samples spent, training elapsed time, CPU core-hours, GPU device-hours, peak RAM/VRAM where observable, and external waiting separately. Use the same measured device class and ledger across paired comparisons, otherwise disclose confounding and stratify.
 - Report paired post-drift mAP and recall differences over the same scoring frames, recovery relative to pre-shift levels and matched static comparisons, time to reach a preregistered recovery target and clean regression. Use stage windows when AP support is adequate and declare missing metrics.
 - Save manifests/configs, decision and label clocks, software/hardware IDs, raw predictions or reproducible artifact references, detector traces, logs and uncertainty. Publish small-sample, null and negative outcomes. If final evidence reveals a design issue, disclose it and reserve fresh evaluation data before retuning.
+
+## Executable final protocol
+
+The bounded capstone protocol, exact manifests and preregistered non-execution criteria are in [P8 verification](P8_VERIFICATION.md). It reports a periodic fine-tuning comparator because the measured full-training anchor exceeds the common cap. Checkpoint v3 supplies only workload timing evidence. Protected final scoring starts after the chronological strategy decisions are written.
+
+### Final protected assessment
+
+All three strategies retained v1. Six scheduled periodic attempts were blocked by the common replay horizon and 14 cost-aware collection recommendations produced zero new grants. No strategy executed an intervention. On the clean final-scoring slice, precision was 0.3350, recall 0.0868, mAP@50 0.1839 and mAP@50:95 0.0830. The paired brightness slice yielded 0.3641, 0.0987, 0.1901 and 0.0829 respectively. Both detectors matched both simulated shifts. Page-Hinkley was faster and had one stable false confirmation. ADWIN had zero across 324 stable frame entries. [Full protected results and artifact digests](P8_VERIFICATION.md) distinguish measured costs from feasibility estimates and the separate rejected research experiment.

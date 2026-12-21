@@ -133,9 +133,11 @@ export function TrainingWorkspace({ request }) {
       {current.error && <p role="alert">{current.error}</p>}
       <LossCurves history={current.history} />
       {current.evidence && <>
-        <p>Training duration {current.evidence.training.duration_s.toFixed(1)} s · {current.evidence.training.runtime.device_name}</p>
-        <Scores validation={current.evidence.validation} />
-        <p><a href={api + '/models/' + current.id + '/confusion-matrix'}>Local validation confusion matrix</a></p>
+        <p>Training duration {current.evidence.training.duration_s.toFixed(1)} s · {current.evidence.training.runtime.device_name ?? current.evidence.training.runtime.device}</p>
+        {current.evidence.validation && <Scores validation={current.evidence.validation} />}
+        {current.evidence.initiation_mode === 'operator_research'
+          ? <p>Operator-initiated research · Independent promotion validation · Excluded from policy comparisons</p>
+          : <p><a href={api + '/models/' + current.id + '/confusion-matrix'}>Local validation confusion matrix</a></p>}
       </>}
     </section>}
   </>
@@ -143,6 +145,7 @@ export function TrainingWorkspace({ request }) {
 
 export function RegistryWorkspace({ request }) {
   const [state, pollingError] = usePolling(request, api + '/models')
+  const [changes, historyError] = usePolling(request, api + '/models/deployment/history')
   const [message, setMessage] = useState('')
   async function activate(id) {
     try {
@@ -154,16 +157,25 @@ export function RegistryWorkspace({ request }) {
   }
   return <><h1>Model registry</h1>
     {(message || pollingError) && <p role="status">{message || pollingError}</p>}
+    {state && <p>Live deployment generation {state.generation}</p>}
     {state && !state.models.length && <p>No validated models are registered.</p>}
     {state?.models.map(model => <section className="panel" key={model.id}>
       <h2>YOLO11n · version {model.evidence.mlflow.version}</h2>
-      <p>{state.active_id === model.id ? 'Active baseline' : 'Validated'} · {model.origin}</p>
+      <p>{state.active_id === model.id ? 'Active baseline' : 'Validated'} · {model.evidence.initiation_mode === 'operator_research' ? 'Operator-initiated research' : model.origin}</p>
       <p>MLflow run <code>{model.evidence.mlflow.run_id}</code></p>
       <p>Checkpoint SHA-256 <code>{model.evidence.checkpoint_sha256}</code></p>
       <p>FabriD v5 · seed {model.evidence.training.config.seed} · {model.evidence.training.config.epochs} configured epochs · {model.evidence.training.config.imgsz}px</p>
       <Scores validation={model.evidence.validation} />
       {!state.active_id && <button onClick={() => activate(model.id)}>Activate baseline</button>}
     </section>)}
+    <section className="panel">
+      <h2>Deployment history</h2>
+      {historyError && <p role="alert">{historyError}</p>}
+      {changes?.length === 0 && <p>No promotion or rollback has been executed in the live application.</p>}
+      {changes?.length > 0 && <ul>{changes.map(change => <li key={change.generation}>
+        Generation {change.generation} · {change.action} · {change.reason} · {change.created_at}
+      </li>)}</ul>}
+    </section>
   </>
 }
 
@@ -225,4 +237,3 @@ export function InspectionWorkspace({ request }) {
     </figure>}
   </section></>
 }
-

@@ -82,7 +82,7 @@ def fit_reference(events, manifest_sha, plan):
 
 
 @celery.task(name="texdrift.replay")
-def execute_replay(session_id, token):
+def execute_replay(session_id, token, *, stop_at=None):
     with Session.begin() as db:
         claimed = db.execute(update(ReplaySession).where(
             ReplaySession.id == session_id, ReplaySession.token == token, ReplaySession.status == "queued"
@@ -97,9 +97,14 @@ def execute_replay(session_id, token):
         reference = db.get(ReplayReference, job.reference_id) if job.reference_id else None
 
     try:
+        if stop_at is not None and (config.get("protocol_id") != "p6_1-acquisition-followup-v1"
+                                    or not job.position < stop_at < len(plan)
+                                    or stop_at not in config["evaluation_frontiers"]):
+            raise ValueError("Replay pause must use an approved predeclared acquisition frontier")
+        end = len(plan) if stop_at is None else stop_at
         root, _, rows = development_manifest(config["manifest_sha256"])
         annotations = {row["id"]: row["boxes"] for row in rows}
-        for index in range(job.position, len(plan)):
+        for index in range(job.position, end):
             with Session() as db:
                 current = db.get(ReplaySession, session_id)
                 if current.status != "running" or current.token != token:
@@ -130,7 +135,9 @@ def execute_replay(session_id, token):
                         db.add(ReplayReference(id=session_id, created_at=now(), provenance=provenance,
                                                visual=visual, prediction=prediction))
                     transition(current, "complete")
-            if seq < len(plan):
+                elif seq == stop_at:
+                    transition(current, "paused")
+            if seq < end:
                 time.sleep(max(0, 1 / config["fps"] - (time.perf_counter() - frame_start)))
     except Exception as exc:
         logger.exception("Replay failed session_id=%s", session_id)

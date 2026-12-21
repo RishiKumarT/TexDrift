@@ -11,6 +11,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from texdrift.adaptation_api import router as adaptation_router
+from texdrift.adaptation_jobs_api import router as adaptation_jobs_router
 from texdrift.datasets import within
 from texdrift.db import ARTIFACT_ROOT, Dataset, Session
 from texdrift.drift_api import router as drift_router
@@ -24,6 +25,7 @@ app.include_router(model_router)
 app.include_router(replay_router)
 app.include_router(drift_router)
 app.include_router(adaptation_router)
+app.include_router(adaptation_jobs_router)
 frontend_port = int(os.getenv("FRONTEND_PORT", "5174"))
 app.add_middleware(
     CORSMiddleware,

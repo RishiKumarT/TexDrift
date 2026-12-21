@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .adaptation_evidence import project, released_support, validate_released_support
+from .adaptation_jobs_store import AdaptationJob
 from .adaptation_policy import MODEL_ACTIONS, POLICY_ID, POLICY_VERSION, PolicyConfig, capacity, decide, spend
 from .adaptation_store import AdaptationApproval, AdaptationDecision, AdaptationLabel
 from .db import ARTIFACT_ROOT, Dataset, Session
@@ -85,7 +86,24 @@ def budgets(db, cutoff=None):
         else:
             for key, value in item.reservation.items():
                 reserved[key] += value
-    return capacity(CONFIG, used, reserved)
+    research_used, research_reserved = spend(), spend()
+    for job in db.scalars(select(AdaptationJob).where(AdaptationJob.origin == "operator_research")):
+        claim = job.research_reservation
+        if not claim or (cutoff is not None and timestamp(claim["approved_at"]) > cutoff):
+            continue
+        receipt = job.research_resource_receipt
+        if receipt and (cutoff is None or timestamp(receipt["completed_at"]) <= cutoff):
+            target, amounts = research_used, receipt["actual_resources"]
+        else:
+            target, amounts = research_reserved, claim["resources"]
+        for key in ("gpu_minutes", "cpu_minutes"):
+            target[key] += amounts[key]
+    if not any(research_used.values()) and not any(research_reserved.values()):
+        return capacity(CONFIG, used, reserved)
+    return {**capacity(CONFIG, {k: used[k] + research_used[k] for k in used},
+                       {k: reserved[k] + research_reserved[k] for k in reserved}),
+            "research": {"used": research_used, "reserved": research_reserved},
+            "policy": {"used": used, "reserved": reserved}}
 
 def adaptation_data(db, cutoff):
     manifest, inventory = catalog(db)
@@ -309,7 +327,10 @@ def approve(decision_id: UUID):
         if current != pinned:
             raise HTTPException(409, "Released adaptation provenance differs from the recommendation.")
         cost = saved["options"][action]["estimate"]["resources"]
-        remaining = budgets(db)["remaining"]
+        current_budget = budgets(db)
+        if any(current_budget.get("research", {}).get("reserved", {}).values()):
+            raise HTTPException(409, "An operator research job already holds a resource reservation.")
+        remaining = current_budget["remaining"]
         if any(cost[key] > remaining[key] for key in cost):
             raise HTTPException(409, "Current resource capacity no longer covers this recommendation.")
         db.add(AdaptationApproval(decision_id=record.id, approved_at=now(), reservation=cost))

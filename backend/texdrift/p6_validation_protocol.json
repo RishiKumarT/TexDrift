@@ -1,0 +1,54 @@
+{
+  "candidate_selection": "best.pt from frozen train_val only",
+  "cpu": {
+    "batch": 1,
+    "imgsz": 640,
+    "map_confidence": 0.001,
+    "matching_iou": 0.5,
+    "nms_iou": 0.7,
+    "operating_confidence": 0.25,
+    "paired_timing_images": 24,
+    "threads": 2,
+    "timing_seed": 6103,
+    "warmup_per_model": 3
+  },
+  "guardrails": {
+    "maximum_clean_map5095_loss": 0.02,
+    "maximum_clean_negative_false_positive_image_rate_increase": 0.05,
+    "maximum_cpu_p95_ms": 500,
+    "maximum_cpu_p95_ratio": 1.2,
+    "maximum_supported_clean_class_recall_loss": 0.05,
+    "primary_clean_macro_map5095_gain": {
+      "classes": [
+        "Needle Mark Defect",
+        "stain Defect"
+      ],
+      "minimum_gain": 0.02
+    }
+  },
+  "id": "p6-performance-clean-v2",
+  "promotion": {
+    "clean": "original",
+    "manifest_sha256": "8ca93ccaa5912f45df0ae06c786a8c0f28983327aa446170acd217238569677a",
+    "secondary_robustness": {
+      "factor": 0.55,
+      "transform": "Pillow ImageEnhance.Brightness"
+    }
+  },
+  "rationale": "Both development arms had matching confirming deficits. The brightness arm did not show extra measured recall loss.",
+  "reporting": [
+    "overall and per-class metrics on both slices",
+    "paired capture-group uncertainty",
+    "measured resource consumption"
+  ],
+  "status": "owner_specified_frozen_before_training",
+  "supersedes_sha256": "943574e3340b3830c8bf2072d2beccf68c911c0c617e3315d3962e305c0b9a93",
+  "support": {
+    "bootstrap_unit": "capture_proxy_group",
+    "minimum_negative_images": 30,
+    "minimum_positive_boxes_per_class": 20,
+    "minimum_positive_groups_per_class": 5,
+    "paired_bootstrap_draws": 2000,
+    "seed": 6104
+  }
+}
