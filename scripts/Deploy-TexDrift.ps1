@@ -29,7 +29,7 @@ try {
     $record = Join-Path $directory 'application.json'
     $prior = if (Test-Path -LiteralPath $record) { Get-Content -LiteralPath $record -Raw | ConvertFrom-Json }
     if ($Rollback) {
-        if (-not $prior.previous) { throw 'No previous verified GHCR application release is recorded.' }
+        if (-not $prior.previous.commit) { throw 'No previous verified GHCR application release is recorded.' }
         $target = $prior.previous
         $Commit = $target.commit
         $backendRef = $target.backend
@@ -68,12 +68,17 @@ try {
         '-U','texdrift','-d','texdrift','-Atc','SELECT version_num FROM alembic_version')) | Out-String).Trim()
     if ($verified -ne $head) { throw 'Deployed migration differs from the release head.' }
     $apiHealth = Invoke-Docker ($compose + @('exec','-T','api','python','-c',
-        'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8000/version").read().decode())'))
+        "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/version', timeout=5).read().decode())"))
     if (($apiHealth | ConvertFrom-Json).release -ne $Commit) { throw 'API reports the wrong application release.' }
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
     $deployed = @{commit=$Commit; backend=$backend; frontend=$frontend; schema=$head;
         verified_at=[DateTime]::UtcNow.ToString('o')}
-    $previous = if ($prior.current.commit -eq $Commit) { $prior.previous } else { $prior.current }
+    $previous = $null
+    if ($prior.current.commit -and $prior.current.commit -ne $Commit) {
+        $previous = $prior.current
+    } elseif ($prior.previous.commit) {
+        $previous = $prior.previous
+    }
     $temporary = "$record.partial"
     [IO.File]::WriteAllText((Join-Path (Get-Location) $temporary),
         (@{current=$deployed; previous=$previous} | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))

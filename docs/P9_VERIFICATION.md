@@ -149,3 +149,23 @@ Retain v1. No model promotion was performed. The exact terminal request returned
 ### Owner approval and delivery handoff
 
 The owner approved the P9 CPU verification and the v4 rejection. The live deployment still reports v1 at generation 1. Repository checks confirmed the actual temporary authorization value is absent from proposed source files and local environment configuration. Datasets, checkpoints, credential files and generated artifacts are excluded. A scratch Git commit preserved the original P4 and P8 SHA-256 values across checkout settings true, false and input. The production index was left unchanged. Trusted-main GHCR publication, delivery smoke checks and rollback remain pending the owner-side commands above.
+
+### GHCR deployment and PowerShell 5.1 verification
+
+The owner pulled both images for `eff55f952627df9153e68b48a1359f94acf83f66` and confirmed healthy API, worker and frontend. Live HTTP independently reported the expected release, ready status, and YOLO11n v1 at generation 1. The first script run stopped before writing the release record because native argument transport removed double quotes inside the Python version probe.
+
+The probe now passes a single-quoted URL literal to Python. The other deploy and rollback native arguments contain no embedded double quotes. An isolated Windows PowerShell 5.1 regression used real native Python with a stubbed Docker boundary and verified argument transport, the first record and same-release retry, preservation of a legitimate previous release, and rejection of rollback without one.
+
+On the first owner rerun, verify that the release record has the expected commit and a null previous release. For this same-release regression, also compare the running application container IDs across the retry.
+
+```powershell
+$release = 'eff55f952627df9153e68b48a1359f94acf83f66'
+$before = @(docker compose ps -q api worker frontend | Sort-Object)
+.\scripts\Deploy-TexDrift.ps1 -Commit $release
+$after = @(docker compose ps -q api worker frontend | Sort-Object)
+if (($before -join ',') -ne ($after -join ',')) { throw 'Running application containers changed' }
+$record = Get-Content data/deployment/application.json -Raw | ConvertFrom-Json
+if ($record.current.commit -ne $release -or $null -ne $record.previous) { throw 'Unexpected first deployment record' }
+```
+
+The corrected live record remains pending owner verification. Live application rollback still requires a second verified same-schema release.
