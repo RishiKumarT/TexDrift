@@ -74,7 +74,7 @@ Verify v1 at generation 1, the preserved v3 rejection, the CPU job status and se
 
 ## Status
 
-Local checks passed for Python, JSX, YAML and PowerShell syntax, release Compose configuration, frozen protocol hashes, and isolated SQLite worker cases for acceptance, rejection, timeout and stale deployment. The SQLite cases used training and registry test doubles. The committed P4 JSON had previously been LF-normalized while the frozen P8 hash used the original CRLF bytes. The file-specific Git rule preserves the original bytes without changing the policy configuration. GHCR publishing, live application deployment and rollback remain pending. The owner verified healthy containers, Alembic 0008_deployment_history, pip check and Ruff. Focused tests passed 16/16, the full suite passed 57/57 in 8.54 s, and the frontend production build passed in 1.66 s. This session cannot reach the Docker daemon. P8 was not rerun. The active model remains v1 at generation 1.
+Local checks passed for Python, JSX, YAML and PowerShell syntax, release Compose configuration, frozen protocol hashes, and isolated SQLite worker cases for acceptance, rejection, timeout and stale deployment. The SQLite cases used training and registry test doubles. The committed P4 JSON had previously been LF-normalized while the frozen P8 hash used the original CRLF bytes. The file-specific Git rule preserves the original bytes without changing the policy configuration. The owner verified healthy containers, Alembic 0008_deployment_history, pip check and Ruff. Focused tests passed 16/16, the full suite passed 57/57 in 8.54 s, and the frontend production build passed in 1.66 s. This session cannot reach the Docker daemon. P8 was not rerun. The active model remains v1 at generation 1.
 
 When the owner approves committing P9, explicitly stage both `.gitattributes` and `backend/texdrift/drift_policy_p4.json`. Confirm that the staged P4 blob matches the original working-tree bytes. Git can report no stat change for the file when only its checkout attributes have changed.
 
@@ -113,7 +113,7 @@ The RabbitMQ-dispatched Celery worker completed the one-epoch research job in 22
 
 The approved 32-train/24-internal-validation package used parent v1 at generation 1, one epoch, 320 px, batch 4, two CPU threads, AdamW with learning rate 0.0003, seed 42, disabled AMP and the approved augmentation settings. Result metadata and resolved arguments agree. All seven artifact SHA-256 values and the parent checkpoint verified. The result manifest hash is `b7cc966ed50082c7dc34db277eca557c60fd27deaf6e94927b48bd0c65d424d5`. The best checkpoint hash is `1cfc1031ba835b114bf160655d5a6df376571eab69ec1086480ee3b58510f441` and the last checkpoint hash is `2f0fc9f9eb7ac2be1cbbd0bf66c54fcb914cbda116599bd06b5f6b0a5bf068b1`. The independent report hash is `4c0c32afb650bca1cc315e2311d20708061c607ec5905ba68493387283faecdf`.
 
-MLflow independently confirmed TexDrift-YOLO11n version 4, finished run `fc79c6fc7dc74f3e987108578e30929b`, with `local_cpu`, `operator_research`, `rejected` and P8 exclusion tags. Registry readiness refers to the stored artifact. The application marks the candidate rejected and promotion unavailable. Reposting the exact terminal authorization returned the same job ID and rejected state with the same immutable receipt. The terminal retry path queues no task. V1 remains active at generation 1. This demonstrates automated **operator-initiated** CPU research training and validation. Policy-triggered training and live model redeployment remain undemonstrated.
+MLflow independently confirmed TexDrift-YOLO11n version 4, finished run `fc79c6fc7dc74f3e987108578e30929b`, with `local_cpu`, `operator_research`, `rejected` and P8 exclusion tags. Registry readiness refers to the stored artifact. The application marks the candidate rejected and promotion unavailable. Reposting the exact terminal authorization returned the same job ID and rejected state with the same immutable receipt. The terminal retry path queues no task. V1 remains active at generation 1. This demonstrates automated **operator-initiated** CPU research training and validation. Successful policy-triggered training, performance recovery and live model redeployment remain undemonstrated.
 
 ### Independent v1 → v4 comparison
 
@@ -148,7 +148,7 @@ Retain v1. No model promotion was performed. The exact terminal request returned
 
 ### Owner approval and delivery handoff
 
-The owner approved the P9 CPU verification and the v4 rejection. The live deployment still reports v1 at generation 1. Repository checks confirmed the actual temporary authorization value is absent from proposed source files and local environment configuration. Datasets, checkpoints, credential files and generated artifacts are excluded. A scratch Git commit preserved the original P4 and P8 SHA-256 values across checkout settings true, false and input. The production index was left unchanged. Trusted-main GHCR publication, delivery smoke checks and rollback remain pending the owner-side commands above.
+The owner approved P9, including the CPU verification, v4 rejection and live application rollback. The live deployment still reports v1 at generation 1. Repository checks confirmed the actual temporary authorization value is absent from proposed source files and local environment configuration. Datasets, checkpoints, credential files and generated artifacts are excluded. A scratch Git commit preserved the original P4 and P8 SHA-256 values across checkout settings true, false and input. The production index was left unchanged.
 
 ### GHCR deployment and PowerShell 5.1 verification
 
@@ -168,4 +168,13 @@ $record = Get-Content data/deployment/application.json -Raw | ConvertFrom-Json
 if ($record.current.commit -ne $release -or $null -ne $record.previous) { throw 'Unexpected first deployment record' }
 ```
 
-The corrected live record remains pending owner verification. Live application rollback still requires a second verified same-schema release.
+### Live application release and rollback closeout
+
+GitHub Actions and GHCR publication passed for both releases. The owner deployed both by immutable GHCR image digest at Alembic schema `0008_deployment_history`.
+
+| Release | Git commit | Backend SHA-256 image digest | Frontend SHA-256 image digest |
+| --- | --- | --- | --- |
+| A | `eff55f952627df9153e68b48a1359f94acf83f66` | `b1bd578d4572e6f5213e98727ba932a8e3977814248d4dee363920d186139399` | `9518b26bb5de66e16cc60e98eb683a68793741176d7cade47a211358fb2f37bb` |
+| B | `bb5c4649e2e327ba63ab6bc85d7494a262daecfd` | `ab0b4def5e992098eac27340359b3362c10e33ccdad0b18e7c79f9171154e75c` | `c46a95ea40574053205661fd902f683d5ed42138ceb77f89984e49d07e15e30b` |
+
+Live application rollback from B to A passed. API, worker and frontend were healthy, the API reported release A and readiness, and the deployment record lists A as current and B as previous at the same schema head. Application rollback restored the application image pair. Model rollback changes the active checkpoint and advances its deployment generation. This live check left YOLO11n v1 active at generation 1. Successful model promotion and rollback remain verified on isolated fixtures.
