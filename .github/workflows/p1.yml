@@ -1,5 +1,7 @@
-name: P1 checks
+name: TexDrift CI and delivery
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -8,6 +10,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -23,8 +27,51 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - run: npm install --no-audit --no-fund
       - run: npm run build
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -t texdrift-backend:ci backend
+      - run: docker build --target release -t texdrift-frontend:ci frontend
+  delivery:
+    needs: [backend, frontend, images]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ghcr-${{ github.sha }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish commit-addressed images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for app in backend frontend; do
+            image="$registry-$app:sha-$GITHUB_SHA"
+            if ! docker manifest inspect "$image" >/dev/null 2>&1; then
+              target=()
+              if [[ "$app" == frontend ]]; then target=(--target release); fi
+              docker build "${target[@]}" --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+                --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" "$app"
+              docker push "$image"
+            fi
+            docker manifest inspect "$image" >/dev/null
+            printf '%s\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+          done

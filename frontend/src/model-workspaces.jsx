@@ -132,7 +132,7 @@ export function TrainingWorkspace({ request }) {
       <p>{current.status} · {current.origin === 'external_gpu' ? 'Externally executed GPU training' : 'Local CPU training'}</p>
       {current.error && <p role="alert">{current.error}</p>}
       <LossCurves history={current.history} />
-      {current.evidence && <>
+      {current.evidence?.training && <>
         <p>Training duration {current.evidence.training.duration_s.toFixed(1)} s · {current.evidence.training.runtime.device_name ?? current.evidence.training.runtime.device}</p>
         {current.evidence.validation && <Scores validation={current.evidence.validation} />}
         {current.evidence.initiation_mode === 'operator_research'

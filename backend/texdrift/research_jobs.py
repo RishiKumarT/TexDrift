@@ -101,7 +101,6 @@ def validate_research_result(job_id):
         run.status = "running"
         contract, reservation, evidence = job.contract, job.research_reservation, dict(run.evidence)
     metadata = evidence["training"]
-    directory = MODEL_ROOT / "jobs" / job_id / "result"
     gpu = metadata["gpu_workload_s"] / 60
     start = time.perf_counter()
     duration = 0.0
@@ -116,52 +115,8 @@ def validate_research_result(job_id):
             return
         with Session.begin() as db:
             parent = ensure_parent(db, db.get(AdaptationJob, job_id))
-        if sha(PROTOCOL) != contract["validation_protocol_sha256"]:
-            raise ValueError("Frozen evaluation protocol checksum differs")
-        protocol = json.loads(PROTOCOL.read_bytes())
-        parent_path = MODEL_ROOT / "jobs" / parent["model_id"] / "result/best.pt"
-        candidate_path = directory / "best.pt"
-        if sha(parent_path) != parent["checkpoint_sha256"] or any(
-            sha(directory / name) != expected for name, expected in metadata["artifacts"].items()
-        ):
-            raise ValueError("Registered parent or imported artifacts changed")
-        protocol_rows = promotion_rows(EVALUATION_ROOT / DATASET_ID, protocol)
-        with ZipFile(MODEL_ROOT / "adaptation" / job_id / "training.zip") as archive:
-            sample_bytes = archive.read("samples.json")
-        if hashlib.sha256(sample_bytes).hexdigest() != metadata["samples_sha256"]:
-            raise ValueError("Training sample manifest digest differs")
-        samples = json.loads(sample_bytes)
-        for key in ("id", "group", "decoded_sha256", "file_sha256"):
-            used = {row[key] for rows in samples.values() for row in rows}
-            if used & {row[key] for row in protocol_rows}:
-                raise ValueError(f"Promotion overlap with training or checkpoint-selection data: {key}")
-        runtime = setup_runtime("cpu", protocol["cpu"]["threads"])
-        load_detector(directory / "last.pt")
-        models = {"incumbent": load_detector(parent_path), "candidate": load_detector(candidate_path)}
-        report = evaluate_promotion(models, EVALUATION_ROOT / DATASET_ID, protocol,
-                                    start + reservation["resources"]["cpu_minutes"] * 60)
-        duration = time.perf_counter() - start
-        report.update({"protocol_sha256": contract["validation_protocol_sha256"], "runtime": runtime,
-                       "gpu_workload_s": metadata["gpu_workload_s"], "cpu_validation_s": duration})
-        report["gates"]["cpu_validation_reservation"] = duration <= reservation["resources"]["cpu_minutes"] * 60
-        verification = directory / "local-evaluation"
-        verification.mkdir(exist_ok=True)
-        (verification / "metrics.json").write_bytes(json_bytes(report))
-        evidence["research_validation"] = report
-        evidence["checkpoint_sha256"] = sha(candidate_path)
-        passed = all(report["gates"].values())
-        if "clean" in report:
-            metrics = report["clean"]["candidate"]
-            evidence["validation"] = {**metrics, "images": report["images"],
-                                      "false_positive_boxes_on_negatives": metrics["negative_false_positive_boxes"],
-                                      "configuration": {
-                                          "negative_operating_confidence": protocol["cpu"]["operating_confidence"],
-                                      }}
-            evidence["mlflow"] = register_mlflow(
-                job_id, directory, metadata, metrics, evidence["checkpoint_sha256"],
-                research_contract={**contract, "execution_authorized": True, "job_id": job_id},
-                validation_passed=passed,
-            )
+        passed, duration, report = validate_candidate(
+            job_id, parent, contract, metadata, evidence, start, start + reservation["resources"]["cpu_minutes"] * 60)
         status, run_status = ("completed", "validated") if passed else ("rejected", "rejected")
         if not passed:
             error = "Independent validation gates failed: " + ", ".join(k for k, ok in report["gates"].items() if not ok)
@@ -181,6 +136,56 @@ def finish(db, job_id, state, error, evidence, gpu, cpu, completed_at):
     receipt = {"completed_at": completed_at.isoformat(), "actual_resources": {
         "gpu_minutes": gpu, "cpu_minutes": cpu, "labels": 0,
     }, "execution_authorization_id": job.research_reservation["execution_authorization_id"],
-        "result_sha256": evidence["result_sha256"], "p8_policy_accounting": "exclude"}
+        "result_sha256": evidence.get("result_sha256"), "p8_policy_accounting": "exclude"}
     job.research_resource_receipt = receipt
     run.status, run.evidence = state, {**evidence, "research_resource_receipt": receipt}
+
+
+def validate_candidate(job_id, parent, contract, metadata, evidence, start, deadline):
+    directory = MODEL_ROOT / "jobs" / job_id / "result"
+    if sha(PROTOCOL) != contract["validation_protocol_sha256"]:
+        raise ValueError("Frozen evaluation protocol checksum differs")
+    protocol = json.loads(PROTOCOL.read_bytes())
+    parent_path = MODEL_ROOT / "jobs" / parent["model_id"] / "result/best.pt"
+    candidate_path = directory / "best.pt"
+    if sha(parent_path) != parent["checkpoint_sha256"] or any(
+        sha(directory / name) != expected for name, expected in metadata["artifacts"].items()
+    ):
+        raise ValueError("Registered parent or imported artifacts changed")
+    protocol_rows = promotion_rows(EVALUATION_ROOT / DATASET_ID, protocol)
+    with ZipFile(MODEL_ROOT / "adaptation" / job_id / "training.zip") as archive:
+        sample_bytes = archive.read("samples.json")
+    if hashlib.sha256(sample_bytes).hexdigest() != metadata["samples_sha256"]:
+        raise ValueError("Training sample manifest digest differs")
+    samples = json.loads(sample_bytes)
+    for key in ("id", "group", "decoded_sha256", "file_sha256"):
+        used = {row[key] for rows in samples.values() for row in rows}
+        if used & {row[key] for row in protocol_rows}:
+            raise ValueError(f"Promotion overlap with training or checkpoint-selection data: {key}")
+    runtime = setup_runtime("cpu", protocol["cpu"]["threads"])
+    load_detector(directory / "last.pt")
+    models = {"incumbent": load_detector(parent_path), "candidate": load_detector(candidate_path)}
+    report = evaluate_promotion(models, EVALUATION_ROOT / DATASET_ID, protocol, deadline)
+    duration = time.perf_counter() - start
+    report.update({"protocol_sha256": contract["validation_protocol_sha256"], "runtime": runtime,
+                   "gpu_workload_s": metadata.get("gpu_workload_s", 0), "cpu_validation_s": duration})
+    report["gates"]["cpu_validation_reservation"] = time.perf_counter() <= deadline
+    verification = directory / "local-evaluation"
+    verification.mkdir(exist_ok=True)
+    (verification / "metrics.json").write_bytes(json_bytes(report))
+    evidence["research_validation"] = report
+    evidence["checkpoint_sha256"] = sha(candidate_path)
+    passed = all(report["gates"].values())
+    if "clean" in report:
+        metrics = report["clean"]["candidate"]
+        evidence["validation"] = {**metrics, "images": report["images"],
+                                  "false_positive_boxes_on_negatives": metrics["negative_false_positive_boxes"],
+                                  "configuration": {
+                                      "negative_operating_confidence": protocol["cpu"]["operating_confidence"],
+                                  }}
+        evidence["mlflow"] = register_mlflow(
+            job_id, directory, metadata, metrics, evidence["checkpoint_sha256"],
+            research_contract={**contract, "execution_authorized": True, "job_id": job_id},
+            validation_passed=passed,
+        )
+    return passed, duration, report

@@ -49,6 +49,11 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/version")
+def version():
+    return {"release": os.getenv("TEXDRIFT_RELEASE", "development")}
+
+
 @app.get("/ready")
 def ready():
     with Session() as session:

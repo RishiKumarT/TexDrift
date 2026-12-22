@@ -18,6 +18,7 @@ export function AdaptationWorkspace({ request }) {
   const [decision, setDecision] = useState(null)
   const [job, setJob] = useState(null)
   const [research, setResearch] = useState(null)
+  const [cpu, setCpu] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [labelNotice, setLabelNotice] = useState('')
@@ -34,6 +35,22 @@ export function AdaptationWorkspace({ request }) {
     setResearch(researchDraft)
   }
   useEffect(() => { load().catch(failure => setError(failure.message)) }, [request])
+  useEffect(() => {
+    let active = true
+    let timer
+    async function poll() {
+      try {
+        const value = await request(root + '/research/cpu')
+        if (active) setCpu(value)
+      } catch (failure) {
+        if (active) setError(failure.message)
+      } finally {
+        if (active) timer = setTimeout(poll, 4000)
+      }
+    }
+    poll()
+    return () => { active = false; clearTimeout(timer) }
+  }, [request])
 
   useEffect(() => {
     setJob(null)
@@ -220,6 +237,17 @@ export function AdaptationWorkspace({ request }) {
             <li key={key}>{key.replaceAll('_', ' ')} · {ok ? 'Pass' : 'Fail'}</li>)}
         </ul>}
       </>}
+    </section>}
+    {cpu && <section className="panel">
+      <h2>Local CPU research training</h2>
+      <p>{cpu.job ? cpu.job.state.replaceAll('_', ' ') : 'Awaiting owner-approved experiment'} · Local CPU</p>
+      <p>Planning estimate 205–280 CPU seconds · Reservation limit {costs(cpu.job?.contract.proposed_reservation ?? cpu.reservation)}.</p>
+      {cpu.progress && <p>Epoch {cpu.progress.epoch} of {cpu.progress.epochs}</p>}
+      {cpu.job?.research_resource_receipt && <p>Measured compute {costs(cpu.job.research_resource_receipt.actual_resources)}.</p>}
+      {cpu.job?.error && <p role="alert">{cpu.job.error}</p>}
+      {cpu.validation?.gates && <ul>{Object.entries(cpu.validation.gates).map(([key, ok]) =>
+        <li key={key}>{key.replaceAll('_', ' ')} · {ok ? 'Pass' : 'Fail'}</li>)}</ul>}
+      {cpu.validation && <p>{cpu.promotion_eligible ? 'Eligible for separate promotion approval' : 'Promotion unavailable'}</p>}
     </section>}
     <section className="panel"><h2>Decision history</h2>
       {!history.length && <p>No recorded decisions.</p>}

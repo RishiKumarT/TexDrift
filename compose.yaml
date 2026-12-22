@@ -48,6 +48,7 @@ services:
     <<: *backend
     environment:
       <<: *backend-env
+      TEXDRIFT_CPU_AUTHORIZATION: ${TEXDRIFT_CPU_AUTHORIZATION:-}
       FRONTEND_PORT: "${FRONTEND_PORT:-5174}"
     command: uvicorn texdrift.api:app --host 0.0.0.0 --port 8000
     ports:
@@ -67,6 +68,7 @@ services:
       retries: 15
   worker:
     <<: *backend
+    stop_grace_period: 7m
     command: celery -A texdrift.tasks worker --loglevel=INFO --concurrency=1 --hostname=texdrift@%h
     volumes:
       - ./data/inbox:/inbox:ro
@@ -101,7 +103,9 @@ services:
       timeout: 5s
       retries: 15
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      target: development
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5174}:5173"
     depends_on:

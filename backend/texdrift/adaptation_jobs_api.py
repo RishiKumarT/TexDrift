@@ -1,5 +1,6 @@
 """Adaptation preparation and owner-authorized research execution."""
 import json
+import os
 import re
 import shutil
 from tempfile import TemporaryDirectory
@@ -15,16 +16,17 @@ from sqlalchemy import select
 from .adaptation_api import ANCHORS, CONFIG, adaptation_data, budgets, catalog, deployment, policy, settlements
 from .adaptation_evidence import validate_released_support
 from .adaptation_jobs_store import AdaptationJob, transition
-from .adaptation_package import TRAIN_ACTIONS, package_inputs, select_training
+from .adaptation_package import TRAIN_ACTIONS, group_order, package_inputs, select_training
 from .adaptation_policy import estimate
 from .adaptation_store import AdaptationApproval, AdaptationDecision
+from .cpu_jobs import execute_cpu_adaptation, verified_reservation
 from .db import ARTIFACT_ROOT, Session
 from .drift_engine import digest, timestamp
 from .model_api import run_checkpoint
 from .model_store import MAX_RESULT_BYTES, MODEL_ROOT, TrainingRun
 from .replay_store import now
 from .research_jobs import ensure_parent, read_research_results, validate_research_result
-from .training_data import DATASET_ID, FROZEN, frozen_rows, sha
+from .training_data import DATASET_ID, FROZEN, frozen_rows, sha, training_subset
 
 router = APIRouter(prefix="/api/v1/adaptation")
 VALIDATION_PROTOCOL = Path(__file__).with_name("p6_validation_protocol.json")
@@ -420,3 +422,120 @@ def prepare_research(request: ResearchPreparation):
             db.add(job)
         write_package(db, job, parent_path, active["checkpoint_sha256"], cohorts)
         return view(job)
+
+
+CPU_RESEARCH_ID = str(uuid5(NAMESPACE_URL, "texdrift:p9-cpu-research-frame52-v1"))
+CPU_RESERVATION = {"gpu_minutes": 0, "cpu_minutes": 6, "labels": 0}
+CPU_WORKLOAD = {"images": 32, "historical_train_images": 16, "validation_images_proxy": 24,
+                "venue": "local_cpu", "epochs": 1, "imgsz": 320, "batch": 4, "threads": 2,
+                "seed": 42, "fit_timeout_s": 120}
+
+
+class CpuExecutionApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    authorization_id: str
+    contract_sha256: str
+    package_sha256: str
+
+
+def cpu_view(db, job):
+    if not job:
+        return {"job": None, "workload": CPU_WORKLOAD, "reservation": CPU_RESERVATION}
+    run = db.get(TrainingRun, job.id)
+    evidence = (run.evidence or {}) if run else {}
+    path = MODEL_ROOT / "adaptation" / job.id / "cpu/progress.json"
+    progress = json.loads(path.read_bytes()) if path.is_file() else None
+    return {"job": view(job), "contract_sha256": digest(job.contract), "progress": progress, "training": evidence.get("training"),
+            "measured": evidence.get("cpu_measured"), "validation": evidence.get("research_validation"),
+            "mlflow": evidence.get("mlflow"), "promotion_eligible": bool(run and run.status == "validated" and deployment(db) == job.contract["parent"])}
+
+
+@router.get("/research/cpu")
+def cpu_detail():
+    with Session() as db:
+        return cpu_view(db, db.get(AdaptationJob, CPU_RESEARCH_ID))
+
+
+@router.post("/research/cpu/prepare")
+def prepare_cpu():
+    scope = json.loads(RESEARCH_AUTHORIZATION.read_bytes())
+    with Session.begin() as db:
+        active = deployment(db, locked=True)
+        decision = db.get(AdaptationDecision, scope["context_decision_id"])
+        if (active != scope["parent"] or not decision or decision.snapshot["selected_action"] != "RETAIN_MODEL"
+                or sha(VALIDATION_PROTOCOL) != scope["validation_protocol_sha256"]):
+            raise HTTPException(409, "Pinned research parent, P5 context or validation protocol differs.")
+        released = adaptation_data(db, timestamp(scope["cutoff"]))
+        if (digest(released["released_samples"]) != scope["ledger_sha256"]
+                or released != decision.snapshot["evidence"]["adaptation"] or not released["historical_ready"]):
+            raise HTTPException(409, "The previously released research roster differs.")
+        job = db.get(AdaptationJob, CPU_RESEARCH_ID)
+        if job:
+            return cpu_view(db, job)
+        root = ARTIFACT_ROOT / DATASET_ID
+        original = frozen_rows(root)
+        _, inventory = catalog(db)
+        released_ids = {item["id"]: item for item in released["released_samples"]}
+        chosen = list(group_order([inventory[key] for key in released_ids], CPU_WORKLOAD["seed"]))[:16]
+        val = training_subset(original["train_val"], CPU_WORKLOAD["validation_images_proxy"], CPU_WORKLOAD["seed"])
+        cohorts = select_training(original["train"], chosen, val, "FINE_TUNE", CPU_WORKLOAD)
+        contract = {
+            "initiation_mode": "operator_research", "recommendation_id": None, "decision_frontier": scope["frontier"],
+            "context_decision_id": decision.id, "frontier_at": scope["cutoff"], "parent": active, "action": "FINE_TUNE",
+            "released_samples": [released_ids[row["id"]] for row in cohorts["train"] if row["partition"] == "adaptation"],
+            "adaptation_manifest_sha256": released["manifest_sha256"],
+            "historical_manifests": released["historical_manifests"],
+            "training": training_settings(CPU_WORKLOAD, "FINE_TUNE") | {"amp": False},
+            "initializer_sha256": active["checkpoint_sha256"], "proposed_reservation": CPU_RESERVATION,
+            "validation_protocol_sha256": scope["validation_protocol_sha256"],
+            "execution_authorized": False, "p8_policy_accounting": "exclude",
+        }
+        job = AdaptationJob(id=CPU_RESEARCH_ID, origin="operator_research", state="preparing",
+                            created_at=now(), contract=contract)
+        db.add(job)
+        write_package(db, job, run_checkpoint(active["model_id"]), active["checkpoint_sha256"], cohorts)
+        return cpu_view(db, job)
+
+
+@router.post("/research/cpu/execute", status_code=202)
+def authorize_cpu(request: CpuExecutionApproval):
+    authorized = os.getenv("TEXDRIFT_CPU_AUTHORIZATION")
+    if not authorized or request.authorization_id != authorized:
+        raise HTTPException(403, "Separate owner CPU execution approval is required.")
+    with Session.begin() as db:
+        active = deployment(db, locked=True)
+        job = db.get(AdaptationJob, CPU_RESEARCH_ID)
+        if (not job or not job.package or job.contract["parent"] != active
+                or request.contract_sha256 != digest(job.contract)
+                or request.package_sha256 != job.package["sha256"]):
+            raise HTTPException(409, "CPU approval differs from the prepared contract or active deployment.")
+        if job.research_reservation:
+            receipt = verified_reservation(job)
+            if receipt["execution_authorization_id"] != authorized:
+                raise HTTPException(409, "CPU job was authorized by a different execution approval.")
+        elif job.state == "ready":
+            ledger = adaptation_data(db, timestamp(job.contract["frontier_at"]))
+            by_id = {row["id"]: row for row in ledger["released_samples"]}
+            remaining = budgets(db)["remaining"]
+            path, parent_path = package_path(job), run_checkpoint(active["model_id"])
+            if (any(by_id.get(row["id"]) != row for row in job.contract["released_samples"])
+                    or not path.is_file() or sha(path) != request.package_sha256
+                    or not parent_path.is_file() or sha(parent_path) != active["checkpoint_sha256"]
+                    or sha(VALIDATION_PROTOCOL) != job.contract["validation_protocol_sha256"]
+                    or any(value > remaining[key] for key, value in CPU_RESERVATION.items())):
+                raise HTTPException(409, "CPU package, released labels, parent checkpoint or budget differs.")
+            job.research_reservation = {"execution_authorization_id": authorized, "approved_at": now().isoformat(),
+                                        "contract_sha256": request.contract_sha256,
+                                        "package_sha256": request.package_sha256, "resources": CPU_RESERVATION}
+            db.add(TrainingRun(id=job.id, status="queued", origin="local_cpu", config=job.contract["training"],
+                               evidence={"initiation_mode": "operator_research", "p8_policy_accounting": "exclude"}))
+            transition(job, "cpu_queued")
+        else:
+            raise HTTPException(409, "Prepare a verified CPU research package before authorizing execution.")
+        state = job.state
+    if state == "cpu_queued":
+        try:
+            execute_cpu_adaptation.apply_async(args=[CPU_RESEARCH_ID], retry=False)
+        except Exception as exc:
+            raise HTTPException(503, "CPU reservation saved. Retry the same approval to dispatch.") from exc
+    return {"job_id": CPU_RESEARCH_ID, "state": state}

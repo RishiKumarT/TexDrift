@@ -1,0 +1,16 @@
+services:
+  migrate:
+    image: ${TEXDRIFT_BACKEND_IMAGE:?Select the approved backend release}
+  api:
+    image: ${TEXDRIFT_BACKEND_IMAGE:?Select the approved backend release}
+    environment:
+      TEXDRIFT_RELEASE: ${TEXDRIFT_RELEASE:?Select the approved commit}
+  worker:
+    image: ${TEXDRIFT_BACKEND_IMAGE:?Select the approved backend release}
+  frontend:
+    image: ${TEXDRIFT_FRONTEND_IMAGE:?Select the approved frontend release}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5173/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12

@@ -49,7 +49,7 @@ def test_active_model_and_inference_contract(tmp_path, monkeypatch):
     assert result.json()["width"] == 25
 
 
-def test_research_promotion_rollback_and_stale_generation(tmp_path, monkeypatch):
+def test_research_promotion_rollback_and_stale_generation(tmp_path, monkeypatch, request):
     engine = create_engine(f"sqlite:///{tmp_path / 'deployment.db'}")
     Base.metadata.create_all(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
@@ -57,6 +57,21 @@ def test_research_promotion_rollback_and_stale_generation(tmp_path, monkeypatch)
     preflighted = []
     monkeypatch.setattr(model_api, "preflight_deployment", lambda run: preflighted.append(run.id))
     incumbent, candidate = str(uuid4()), str(uuid4())
+    model_api.cached_detector.cache_clear()
+    request.addfinalizer(model_api.cached_detector.cache_clear)
+    loaded = []
+    empty = SimpleNamespace(tolist=lambda: [])
+    detector = SimpleNamespace(predict=lambda *args, **kwargs: [
+        SimpleNamespace(boxes=SimpleNamespace(xyxy=empty, cls=empty, conf=empty))
+    ])
+    monkeypatch.setattr(model_api, "sha", lambda path: "incumbent" if path.parent.parent.name == incumbent else "candidate")
+    monkeypatch.setattr(model_api, "setup_runtime", lambda *args: None)
+
+    def load(path):
+        loaded.append(path.parent.parent.name)
+        return detector
+
+    monkeypatch.setattr(model_api, "load_detector", load)
     protocol = model_api.RESEARCH_PROTOCOL
     receipt = {"result_sha256": "result-hash"}
     report = {"protocol_sha256": protocol, "cohort": "promotion",
@@ -100,10 +115,17 @@ def test_research_promotion_rollback_and_stale_generation(tmp_path, monkeypatch)
     assert client.get(models).json()["generation"] == 1
     assert client.get(f"{models}/deployment/history").json() == []
     monkeypatch.setattr(model_api, "preflight_deployment", lambda run: preflighted.append(run.id))
+    before = model_api.inspect_pixels(Image.new("RGB", (64, 64)))
+    assert (before["model_id"], before["deployment_generation"]) == (incumbent, 1)
     assert client.post(f"{models}/{candidate}/promote", json=body).json()["generation"] == 2
+    after = model_api.inspect_pixels(Image.new("RGB", (64, 64)))
+    assert (after["model_id"], after["deployment_generation"]) == (candidate, 2)
     assert client.post(f"{models}/{candidate}/promote", json=body).status_code == 409
     rollback = {**body, "expected_active_id": candidate, "expected_generation": 2}
     assert client.post(f"{models}/deployment/rollback", json=rollback).json()["generation"] == 3
+    restored = model_api.inspect_pixels(Image.new("RGB", (64, 64)))
+    assert (restored["model_id"], restored["deployment_generation"]) == (incumbent, 3)
+    assert loaded == [incumbent, candidate, incumbent]
     assert client.get(models).json()["active_id"] == incumbent
     assert client.post(f"{models}/deployment/rollback", json=rollback).status_code == 409
     assert client.post(f"{models}/{candidate}/promote", json={**body, "expected_generation": 3}).status_code == 409

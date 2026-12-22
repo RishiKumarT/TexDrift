@@ -9,7 +9,8 @@ from .training_data import json_bytes
 
 TRANSITIONS = {
     "preparing": {"ready", "failed"}, "failed": {"preparing"},
-    "ready": {"external_execution", "failed"}, "external_execution": {"result_imported", "failed"},
+    "ready": {"external_execution", "cpu_queued", "failed"}, "external_execution": {"result_imported", "failed"},
+    "cpu_queued": {"cpu_running", "failed"}, "cpu_running": {"validating", "failed"},
     "result_imported": {"validating", "failed"}, "validating": {"completed", "rejected", "failed"},
     "completed": set(), "rejected": set(),
 }
@@ -37,7 +38,7 @@ class AdaptationJob(Base):
 def transition(job, state):
     if state not in TRANSITIONS[job.state]:
         raise ValueError(f"Invalid job transition: {job.state} to {state}")
-    if state == "external_execution" and job.origin == "operator_research":
+    if state in ("external_execution", "cpu_queued") and job.origin == "operator_research":
         approval = job.research_reservation or {}
         contract_sha256 = sha256(json_bytes(job.contract)).hexdigest()
         if (not approval.get("execution_authorization_id") or not approval.get("approved_at")
@@ -46,4 +47,3 @@ def transition(job, state):
                 or not approval.get("resources")):
             raise ValueError("Research execution requires a separate package-bound approval and reservation")
     job.state = state
-

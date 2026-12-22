@@ -10,7 +10,7 @@ from texdrift.schemas import ImportSpec
 
 logger = logging.getLogger(__name__)
 celery = Celery("texdrift", broker=os.getenv("CELERY_BROKER_URL", "amqp://guest:guest@localhost//"))
-celery.conf.imports = ("texdrift.model_jobs", "texdrift.replay_jobs", "texdrift.research_jobs")
+celery.conf.imports = ("texdrift.model_jobs", "texdrift.replay_jobs", "texdrift.research_jobs", "texdrift.cpu_jobs")
 celery.conf.update(
     task_ignore_result=True,
     broker_connection_retry_on_startup=True,

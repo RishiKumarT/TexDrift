@@ -1,1 +1,3 @@
 /backend/texdrift/p8_protocol.json -text
+/backend/texdrift/drift_policy_p4.json -text
+/backend/texdrift/p6_validation_protocol.json -text
